@@ -19,6 +19,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found")
+          Path("/tmp/movie-vault.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/movie-vault.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
@@ -28,5 +40,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-# Deployment workflow rechecked after GitHub Pages configuration.
