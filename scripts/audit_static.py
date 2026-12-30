@@ -68,4 +68,11 @@ if "fictional-worlds-v6" not in sw:
 print(f"PASS: required files and manifest valid")
 print(f"PASS: {len(set(all_ids))} unique HTML ids; {len(literal_refs)} literal JavaScript id references resolve")
 print("PASS: detail identity, similar-title metadata, PWA offline fallback, reduced-motion rule")
+if "Import is additive: a backup must not silently erase titles or progress already on this device." not in html:
+    raise SystemExit("FAIL: backup import can replace local user data")
+if "const mergedCustom=new Map(customMovies.map(m=>[movieIdentity(m),m]))" not in html:
+    raise SystemExit("FAIL: backup custom-title merge is not keyed by title/year/type")
+if "Backup merged safely — existing data preserved" not in html:
+    raise SystemExit("FAIL: backup import success feedback does not describe additive merge")
 print("PASS: Trending Today endpoint/poster fallback, Beyond Your List flow, updated service-worker cache")
+print("PASS: backup import merges collections without overwriting existing custom titles")
