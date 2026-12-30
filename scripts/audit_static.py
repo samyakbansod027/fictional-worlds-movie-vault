@@ -101,6 +101,8 @@ if 'data-save="${esc(movieStateKey(m))}"' not in html or 'data-seen="${esc(movie
 if "audienceRatings[movieStateKey(m)]=val" not in html or "notes[key]=value.trim()" not in html:
     raise SystemExit("FAIL: personal rating or note storage is not identity-scoped")
 print("PASS: watchlist, watched status, notes and ratings use title/year/type identity with legacy migration")
+if "function migrateObjectState(obj)" not in html or "if(key===target)next[target]=value" not in html or "!Object.prototype.hasOwnProperty.call(next,target)" not in html:
+    raise SystemExit("FAIL: migration collisions can overwrite canonical notes or ratings with legacy state")
 if 'const safeArray=(key,fallback=[])' not in html or 'const safeObject=(key,fallback={})' not in html:
     raise SystemExit("FAIL: corrupt localStorage JSON shapes are not guarded")
 if 'function uniqueLegacyMovie(title)' not in html or 'return matches.length===1?matches[0]:null' not in html:
