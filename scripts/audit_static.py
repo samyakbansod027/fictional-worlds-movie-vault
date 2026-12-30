@@ -62,7 +62,7 @@ if 'img.onerror=()=>{img.remove();poster.append(document.createTextNode("✦"))}
     raise SystemExit("FAIL: trending poster graceful fallback missing")
 if 'id="beyondSearchForm"' not in html or 'function searchBeyondTitles(query,type)' not in html:
     raise SystemExit("FAIL: Beyond Your List search flow missing")
-if "fictional-worlds-v6" not in sw:
+if "fictional-worlds-v7" not in sw:
     raise SystemExit("FAIL: service worker cache version was not bumped for this release")
 
 print(f"PASS: required files and manifest valid")
@@ -76,6 +76,19 @@ if "Backup merged safely — existing data preserved" not in html:
     raise SystemExit("FAIL: backup import success feedback does not describe additive merge")
 print("PASS: Trending Today endpoint/poster fallback, Beyond Your List flow, updated service-worker cache")
 print("PASS: backup import merges collections without overwriting existing custom titles")
+if "const POSTER_CACHE_TTL=30*86400000" not in html or "fw_poster_cache_version','4'" not in html:
+    raise SystemExit("FAIL: poster cache expiry/versioned migration is missing")
+if "function savePosterCache(key,url)" not in html or "function invalidatePosterCache(title,year,type,url)" not in html:
+    raise SystemExit("FAIL: poster cache write/invalidation helpers are missing")
+if "function fetchWithTimeout(url,options={},timeoutMs=12000)" not in html or "fetchWithTimeout(\"https://api.themoviedb.org/3/trending/movie/day?language=en-US\"" not in html:
+    raise SystemExit("FAIL: discovery API requests are not bounded by a timeout")
+if "titleEl.dataset.detailYear" not in html or "titleEl.dataset.detailType" not in html:
+    raise SystemExit("FAIL: IMDb badge updates can cross-contaminate same-title releases")
+if "const resultType=x.Type==='series'?'series':'movie';const exists=movies.some" not in html:
+    raise SystemExit("FAIL: external discovery duplicate checks ignore movie/series type")
+if "fetchWithTimeout(u.toString())" not in html or "return cached||null" not in html:
+    raise SystemExit("FAIL: stale metadata fallback or bounded OMDb fetch missing")
+print("PASS: poster cache expiry/invalidation, API timeouts, stale metadata fallback, and year/type-isolated IMDb badges")
 
 if "function movieStateKey(m)" not in html or "function sameMovie(a,b)" not in html:
     raise SystemExit("FAIL: stable title/year/type identity helpers are missing")
