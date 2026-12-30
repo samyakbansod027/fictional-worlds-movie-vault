@@ -54,6 +54,18 @@ if 'data-sim-year=' not in html or 'data-sim-type=' not in html:
 if 'prefers-reduced-motion:reduce' not in html:
     raise SystemExit("FAIL: reduced-motion accessibility rule is missing")
 
+if 'id="trendingTitle"' not in html or 'id="trendingResults"' not in html:
+    raise SystemExit("FAIL: Trending Today section/results container missing")
+if 'api.themoviedb.org/3/trending/movie/day' not in html or 'image.tmdb.org/t/p/w342' not in html:
+    raise SystemExit("FAIL: live TMDB trending endpoint or poster URL missing")
+if 'img.onerror=()=>{img.remove();poster.append(document.createTextNode("✦"))}' not in html:
+    raise SystemExit("FAIL: trending poster graceful fallback missing")
+if 'id="beyondSearchForm"' not in html or 'function searchBeyondTitles(query,type)' not in html:
+    raise SystemExit("FAIL: Beyond Your List search flow missing")
+if "fictional-worlds-v6" not in sw:
+    raise SystemExit("FAIL: service worker cache version was not bumped for this release")
+
 print(f"PASS: required files and manifest valid")
 print(f"PASS: {len(set(all_ids))} unique HTML ids; {len(literal_refs)} literal JavaScript id references resolve")
 print("PASS: detail identity, similar-title metadata, PWA offline fallback, reduced-motion rule")
+print("PASS: Trending Today endpoint/poster fallback, Beyond Your List flow, updated service-worker cache")
