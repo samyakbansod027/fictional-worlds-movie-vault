@@ -333,12 +333,13 @@ function movieStateKey(m){return JSON.stringify([String(m.title||"").trim().toLo
 function parseMovieStateKey(k){try{const a=JSON.parse(k);return Array.isArray(a)&&a.length===3?{title:a[0],year:Number(a[1])||0,type:a[2]==="series"?"series":"movie"}:null}catch(e){return null}}
 function sameMovie(a,b){return movieStateKey(a)===movieStateKey(b)}
 function movieForStateKey(k){const parsed=parseMovieStateKey(k);if(parsed)return movies.find(m=>sameMovie(m,parsed))||null;return movies.find(m=>String(m.title).trim().toLocaleLowerCase()===String(k).trim().toLocaleLowerCase())||null}
-function migrateTitleState(set){const next=new Set();for(const value of set){const parsed=parseMovieStateKey(value);if(parsed){next.add(JSON.stringify([parsed.title,parsed.year,parsed.type]));continue}const match=movies.find(m=>String(m.title).trim().toLocaleLowerCase()===String(value).trim().toLocaleLowerCase());if(match)next.add(movieStateKey(match));}return next}
+function migrateTitleState(set){const next=new Set();for(const value of set){const parsed=parseMovieStateKey(value);if(parsed){next.add(JSON.stringify([parsed.title,parsed.year,parsed.type]));continue}const match=movies.find(m=>String(m.title).trim().toLocaleLowerCase()===String(value).trim().toLocaleLowerCase());if(match)next.add(movieStateKey(match));else next.add(value);}return next}
 function migrateObjectState(obj){const next={};for(const [key,value] of Object.entries(obj||{})){const parsed=parseMovieStateKey(key);if(parsed){next[JSON.stringify([parsed.title,parsed.year,parsed.type])]=value;continue}const match=movies.find(m=>String(m.title).trim().toLocaleLowerCase()===String(key).trim().toLocaleLowerCase());if(match)next[movieStateKey(match)]=value;else next[key]=value;}return next}
 watchlist=migrateTitleState(watchlist);watched=migrateTitleState(watched);notes=migrateObjectState(notes);audienceRatings=migrateObjectState(audienceRatings);
 let category="All categories", surpriseTitle=null;
 let categories=["All categories",...new Set(movies.map(m=>m.category))];
 function persist(){try{localStorage.setItem("fw2_watchlist",JSON.stringify([...watchlist]));localStorage.setItem("fw2_watched",JSON.stringify([...watched]));localStorage.setItem("fw2_notes",JSON.stringify(notes));localStorage.setItem("fw3_customMovies",JSON.stringify(customMovies));localStorage.setItem("fw3_ratings",JSON.stringify(audienceRatings));localStorage.setItem("fw_movie_state_version","2")}catch(e){toast("Could not save: device storage may be full")}}
+if(localStorage.getItem("fw_movie_state_version")!=="2")persist();
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2100)}
 function updateStats(){$("total").textContent=movies.length;$("savedCount").textContent=watchlist.size;$("seenCount").textContent=watched.size}
@@ -607,6 +608,7 @@ $("importFile").onchange=async e=>{
   for(const item of nextReading){const id=String(item.id||[item.title,item.kind].join("|"));if(!mergedReading.has(id))mergedReading.set(id,item)}
   readingLibrary=[...mergedReading.values()].slice(0,1500);
   persistReading();for(const m of customMovies)if(!movies.some(x=>movieIdentity(x)===movieIdentity(m)))movies.push({...m,custom:true});
+  watchlist=migrateTitleState(watchlist);watched=migrateTitleState(watched);notes=migrateObjectState(notes);audienceRatings=migrateObjectState(audienceRatings);
   persist();render();toast("Backup merged safely — existing data preserved");
  }catch{toast("That backup file is invalid or incomplete")}
  e.target.value="";
