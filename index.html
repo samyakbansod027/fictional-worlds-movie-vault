@@ -586,9 +586,22 @@ $("importFile").onchange=async e=>{
   const nextCustom=Array.isArray(data.customMovies)?data.customMovies.slice(0,500).filter(m=>plainObject(m)&&typeof m.title==="string"&&m.title.trim()).map(m=>({title:m.title.trim().slice(0,200),category:typeof m.category==="string"&&m.category.trim()?m.category.trim().slice(0,80):"Custom",year:Number.isFinite(Number(m.year))?Math.min(2100,Math.max(1880,Number(m.year))):0,type:m.type==="series"?"series":"movie",description:typeof m.description==="string"?m.description.slice(0,2000):"Custom title",priority:["Top","High","Medium"].includes(m.priority)?m.priority:"High",custom:true})):[];
   const nextReading=Array.isArray(data.readingLibrary)?data.readingLibrary.slice(0,1000).filter(x=>plainObject(x)&&typeof x.title==="string"&&x.title.trim()).map(x=>{const total=Math.min(100000,Math.max(0,Number(x.total)||0)),progress=Math.min(total||100000,Math.min(100000,Math.max(0,Number(x.progress)||0))),safeUrl=v=>typeof v==="string"&&v.length<=1000&&/^https:\/\/([a-z0-9-]+\.)*(openlibrary\.org|anilist\.co)\//i.test(v)?v:"",safeCover=v=>typeof v==="string"&&v.length<=1000&&/^https:\/\/([a-z0-9-]+\.)*(covers\.openlibrary\.org|anilist\.co)\//i.test(v)?v:"";return {id:typeof x.id==="string"&&x.id.length>0&&x.id.length<=100?x.id:String(Date.now())+"-"+Math.random().toString(36).slice(2,7),title:x.title.trim().slice(0,200),kind:["Novel","Manga","Manhwa","Manhua"].includes(x.kind)?x.kind:"Novel",author:typeof x.author==="string"?x.author.slice(0,200):"",year:Number.isFinite(Number(x.year))&&Number(x.year)>0?Math.min(2100,Math.max(0,Number(x.year))):"",cover:safeCover(x.cover),url:safeUrl(x.url),description:typeof x.description==="string"?x.description.slice(0,2000):"",source:typeof x.source==="string"?x.source.slice(0,80):"",progress,total,rating:[1,2,3,4,5,6,7,8,9,10].includes(Number(x.rating))?Number(x.rating):"",status:["To Read","Reading","Completed"].includes(x.status)?x.status:"To Read"}}):readingLibrary;
   const nextNotes=plainObject(data.notes)?Object.fromEntries(Object.entries(data.notes).slice(0,2000).filter(([k,v])=>typeof k==="string"&&k.trim()&&typeof v==="string").map(([k,v])=>[k.slice(0,200),v.slice(0,5000)])): {},nextRatings=plainObject(data.ratings)?Object.fromEntries(Object.entries(data.ratings).slice(0,2000).filter(([k,v])=>typeof k==="string"&&k.trim()&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=10).map(([k,v])=>[k.slice(0,200),Number(v)])): {};
-  watchlist=new Set(data.watchlist.filter(x=>x.trim()).map(x=>x.trim().slice(0,200)).slice(0,2000));watched=new Set(data.watched.filter(x=>x.trim()).map(x=>x.trim().slice(0,200)).slice(0,2000));notes=nextNotes;customMovies=nextCustom;audienceRatings=nextRatings;readingLibrary=nextReading;
-  persistReading();for(const m of customMovies)if(!movies.some(x=>String(x.title).toLowerCase()===m.title.toLowerCase()))movies.push({...m,custom:true});
-  persist();render();toast("Backup restored");
+  // Import is additive: a backup must not silently erase titles or progress already on this device.
+  const incomingWatchlist=data.watchlist.filter(x=>x.trim()).map(x=>x.trim().slice(0,200)).slice(0,2000);
+  const incomingWatched=data.watched.filter(x=>x.trim()).map(x=>x.trim().slice(0,200)).slice(0,2000);
+  watchlist=new Set([...watchlist,...incomingWatchlist]);watched=new Set([...watched,...incomingWatched]);
+  for(const title of watched)watchlist.delete(title);
+  notes={...notes,...nextNotes};
+  audienceRatings={...audienceRatings,...nextRatings};
+  const movieIdentity=m=>[String(m.title||"").trim().toLocaleLowerCase(),Number(m.year)||0,m.type==="series"?"series":"movie"].join("|");
+  const mergedCustom=new Map(customMovies.map(m=>[movieIdentity(m),m]));
+  for(const m of nextCustom)if(!mergedCustom.has(movieIdentity(m)))mergedCustom.set(movieIdentity(m),m);
+  customMovies=[...mergedCustom.values()].slice(0,1000);
+  const mergedReading=new Map(readingLibrary.map(x=>[String(x.id||[x.title,x.kind].join("|")),x]));
+  for(const item of nextReading){const id=String(item.id||[item.title,item.kind].join("|"));if(!mergedReading.has(id))mergedReading.set(id,item)}
+  readingLibrary=[...mergedReading.values()].slice(0,1500);
+  persistReading();for(const m of customMovies)if(!movies.some(x=>movieIdentity(x)===movieIdentity(m)))movies.push({...m,custom:true});
+  persist();render();toast("Backup merged safely — existing data preserved");
  }catch{toast("That backup file is invalid or incomplete")}
  e.target.value="";
 };
