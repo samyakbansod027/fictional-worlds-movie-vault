@@ -323,7 +323,7 @@ const icons={
 const $=id=>document.getElementById(id);
 const safeParse=(key, fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 let customMovies=safeParse("fw3_customMovies",[]);
-for(const m of customMovies)if(!movies.some(x=>x.title.toLowerCase()===String(m.title).toLowerCase()))movies.push({...m,custom:true});
+for(const m of customMovies)if(!movies.some(x=>String(x.title).trim().toLocaleLowerCase()===String(m.title).trim().toLocaleLowerCase()&&(Number(x.year)||0)===(Number(m.year)||0)&&(x.type==="series"?"series":"movie")===(m.type==="series"?"series":"movie")))movies.push({...m,custom:true});
 let watchlist=new Set(safeParse("fw2_watchlist",[]));
 let watched=new Set(safeParse("fw2_watched",[]));
 for(const m of knownWatched)watched.add(m.title);
@@ -575,7 +575,7 @@ $("readingSearchBtn").onclick=searchReadingOnline;$("readingDiscoverBtn").onclic
 $("clearBtn").onclick=()=>{$("search").value="";$("view").value="all";$("sort").value="recommended";category="All categories";renderChips();render();toast("Filters reset")};
 document.querySelectorAll(".navbtn").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $("continueBtn").onclick=()=>setView("watch");
-$("surpriseBtn").onclick=()=>{const candidates=movies.filter(m=>!watched.has(m.title));if(!candidates.length){toast("No unwatched titles left!");return}const pick=candidates[Math.floor(Math.random()*candidates.length)];surpriseTitle=movieStateKey(pick);$("pickTitle").textContent="✦ Your next discovery";$("pickText").textContent=pick.title+" ("+(pick.year||"year unknown")+") — "+pick.description;$("pickPoster").dataset.poster=pick.title;$("pickPoster").innerHTML='<div class="poster-fallback">'+(icons[pick.category]||"🎬")+'</div>';$("pickDialog").showModal();queuePoster($("pickPoster"))};
+$("surpriseBtn").onclick=()=>{const candidates=movies.filter(m=>!watched.has(movieStateKey(m)));if(!candidates.length){toast("No unwatched titles left!");return}const pick=candidates[Math.floor(Math.random()*candidates.length)];surpriseTitle=movieStateKey(pick);$("pickTitle").textContent="✦ Your next discovery";$("pickText").textContent=pick.title+" ("+(pick.year||"year unknown")+") — "+pick.description;$("pickPoster").dataset.poster=pick.title;$("pickPoster").innerHTML='<div class="poster-fallback">'+(icons[pick.category]||"🎬")+'</div>';$("pickDialog").showModal();queuePoster($("pickPoster"))};
 $("pickDetails").onclick=()=>{if(surpriseTitle){const m=movieForStateKey(surpriseTitle);$("pickDialog").close();if(m)openDetails(m.title,m.year,m.type)}};
 $("savePick").onclick=()=>{if(surpriseTitle){const m=movieForStateKey(surpriseTitle);if(m){watchlist.add(movieStateKey(m));watched.delete(movieStateKey(m));persist();render();toast("Added to watchlist")}}$("pickDialog").close()};
 $("closePick").onclick=()=>$("pickDialog").close();
