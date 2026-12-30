@@ -28,12 +28,14 @@ class IdCollector(HTMLParser):
 
 parser = IdCollector()
 parser.feed(html)
-duplicates = sorted({value for value in parser.ids if parser.ids.count(value) > 1})
+# HTMLParser treats script bodies as raw text, so include ids in generated dialog templates too.
+all_ids = re.findall(r"\bid=[\"']([^\"']+)[\"']", html)
+duplicates = sorted({value for value in all_ids if all_ids.count(value) > 1})
 if duplicates:
     raise SystemExit("FAIL: duplicate HTML ids: " + ", ".join(duplicates))
 
 literal_refs = set(re.findall(r'\$\(["\']([^"\']+)["\']\)', html))
-missing_refs = sorted(literal_refs - set(parser.ids))
+missing_refs = sorted(literal_refs - set(all_ids))
 if missing_refs:
     raise SystemExit("FAIL: JavaScript references missing element ids: " + ", ".join(missing_refs))
 
@@ -53,5 +55,5 @@ if 'prefers-reduced-motion:reduce' not in html:
     raise SystemExit("FAIL: reduced-motion accessibility rule is missing")
 
 print(f"PASS: required files and manifest valid")
-print(f"PASS: {len(parser.ids)} unique HTML ids; {len(literal_refs)} literal JavaScript id references resolve")
+print(f"PASS: {len(set(all_ids))} unique HTML ids; {len(literal_refs)} literal JavaScript id references resolve")
 print("PASS: detail identity, similar-title metadata, PWA offline fallback, reduced-motion rule")
