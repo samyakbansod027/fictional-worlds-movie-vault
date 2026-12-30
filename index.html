@@ -234,6 +234,7 @@ function getMovies(){
  return arr;
 }
 const posterCache=safeParse('fw_poster_cache',{});
+try{if(localStorage.getItem('fw_poster_cache_version')!=='2'){Object.keys(posterCache).forEach(k=>delete posterCache[k]);localStorage.setItem('fw_poster_cache','{}');localStorage.setItem('fw_poster_cache_version','2')}}catch(e){}
 const liveMeta=safeParse('fw_imdb_meta',{});
 const imdbKey=()=>{try{return localStorage.getItem('fw_omdb_key')||''}catch(e){return ''}};
 async function fetchTitleMeta(title,year,type){
@@ -255,8 +256,11 @@ async function findPoster(title,year,type){
   const query=title+(year?' '+year:'')+(type==='series'?' television series':' film');
   const url='https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(query)+'&gsrnamespace=0&gsrlimit=8&prop=pageimages&pithumbsize=500&format=json&origin=*';
   const res=await fetch(url);if(!res.ok)return null;const data=await res.json();const results=Object.values(data.query?.pages||{});
-  const exact=results.find(p=>p.title.toLowerCase()===title.toLowerCase())||results.find(p=>p.title.toLowerCase().startsWith(title.toLowerCase()+' ('));
-  const chosen=(exact?.thumbnail?exact:results.find(p=>p.thumbnail?.source));const image=chosen?.thumbnail?.source;
+  const norm=s=>String(s||'').normalize('NFKD').replace(/[’‘]/g,"'").replace(/[^a-z0-9]+/gi,' ').trim().toLowerCase();
+  const wanted=norm(title);
+  const exact=results.find(p=>norm(p.title)===wanted)||results.find(p=>norm(p.title).startsWith(wanted+' '));
+  // Never use a random search result's thumbnail for a different title.
+  const image=exact?.thumbnail?.source||null;
   if(image){posterCache[title]=image;try{localStorage.setItem('fw_poster_cache',JSON.stringify(posterCache))}catch(e){}return image}
  }catch(e){}return null
 }
