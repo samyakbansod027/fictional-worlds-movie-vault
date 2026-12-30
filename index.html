@@ -322,19 +322,22 @@ const icons={
 };
 const $=id=>document.getElementById(id);
 const safeParse=(key, fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
-let customMovies=safeParse("fw3_customMovies",[]);
+const safeArray=(key,fallback=[])=>{const value=safeParse(key,fallback);return Array.isArray(value)?value:fallback};
+const safeObject=(key,fallback={})=>{const value=safeParse(key,fallback);return value&&typeof value==="object"&&!Array.isArray(value)?value:fallback};
+let customMovies=safeArray("fw3_customMovies",[]).filter(m=>m&&typeof m==="object"&&!Array.isArray(m)&&typeof m.title==="string"&&m.title.trim()).slice(0,1000);
 for(const m of customMovies)if(!movies.some(x=>String(x.title).trim().toLocaleLowerCase()===String(m.title).trim().toLocaleLowerCase()&&(Number(x.year)||0)===(Number(m.year)||0)&&(x.type==="series"?"series":"movie")===(m.type==="series"?"series":"movie")))movies.push({...m,custom:true});
-let watchlist=new Set(safeParse("fw2_watchlist",[]));
-let watched=new Set(safeParse("fw2_watched",[]));
+let watchlist=new Set(safeArray("fw2_watchlist",[]).filter(x=>typeof x==="string").slice(0,2000));
+let watched=new Set(safeArray("fw2_watched",[]).filter(x=>typeof x==="string").slice(0,2000));
 for(const m of knownWatched)watched.add(m.title);
-let notes=safeParse("fw2_notes",{});
-let audienceRatings=safeParse("fw3_ratings",{});
+let notes=safeObject("fw2_notes",{});
+let audienceRatings=safeObject("fw3_ratings",{});
 function movieStateKey(m){return JSON.stringify([String(m.title||"").trim().toLocaleLowerCase(),Number(m.year)||0,m.type==="series"?"series":"movie"])}
 function parseMovieStateKey(k){try{const a=JSON.parse(k);return Array.isArray(a)&&a.length===3?{title:a[0],year:Number(a[1])||0,type:a[2]==="series"?"series":"movie"}:null}catch(e){return null}}
 function sameMovie(a,b){return movieStateKey(a)===movieStateKey(b)}
-function movieForStateKey(k){const parsed=parseMovieStateKey(k);if(parsed)return movies.find(m=>sameMovie(m,parsed))||null;return movies.find(m=>String(m.title).trim().toLocaleLowerCase()===String(k).trim().toLocaleLowerCase())||null}
-function migrateTitleState(set){const next=new Set();for(const value of set){const parsed=parseMovieStateKey(value);if(parsed){next.add(JSON.stringify([parsed.title,parsed.year,parsed.type]));continue}const match=movies.find(m=>String(m.title).trim().toLocaleLowerCase()===String(value).trim().toLocaleLowerCase());if(match)next.add(movieStateKey(match));else next.add(value);}return next}
-function migrateObjectState(obj){const next={};for(const [key,value] of Object.entries(obj||{})){const parsed=parseMovieStateKey(key);if(parsed){next[JSON.stringify([parsed.title,parsed.year,parsed.type])]=value;continue}const match=movies.find(m=>String(m.title).trim().toLocaleLowerCase()===String(key).trim().toLocaleLowerCase());if(match)next[movieStateKey(match)]=value;else next[key]=value;}return next}
+function uniqueLegacyMovie(title){const matches=movies.filter(m=>String(m.title).trim().toLocaleLowerCase()===String(title).trim().toLocaleLowerCase());return matches.length===1?matches[0]:null}
+function movieForStateKey(k){const parsed=parseMovieStateKey(k);if(parsed)return movies.find(m=>sameMovie(m,parsed))||null;return uniqueLegacyMovie(k)}
+function migrateTitleState(set){const next=new Set();for(const value of set){const parsed=parseMovieStateKey(value);if(parsed){next.add(JSON.stringify([String(parsed.title).trim().toLocaleLowerCase(),Number(parsed.year)||0,parsed.type==="series"?"series":"movie"]));continue}const match=uniqueLegacyMovie(value);if(match)next.add(movieStateKey(match));else next.add(value);}return next}
+function migrateObjectState(obj){const next={};for(const [key,value] of Object.entries(obj||{})){const parsed=parseMovieStateKey(key);if(parsed){next[JSON.stringify([String(parsed.title).trim().toLocaleLowerCase(),Number(parsed.year)||0,parsed.type==="series"?"series":"movie"])]=value;continue}const match=uniqueLegacyMovie(key);if(match)next[movieStateKey(match)]=value;else next[key]=value;}return next}
 watchlist=migrateTitleState(watchlist);watched=migrateTitleState(watched);notes=migrateObjectState(notes);audienceRatings=migrateObjectState(audienceRatings);
 let category="All categories", surpriseTitle=null;
 let categories=["All categories",...new Set(movies.map(m=>m.category))];
@@ -507,7 +510,7 @@ $("passportClose").onclick=()=>$("passportDialog").close();
 renderChips();render();toast("Movie added");openDetails(title)};
 
 function editNote(movie){const key=movieStateKey(movie),existing=notes[key]||"";const value=prompt("Personal note for "+movie.title+" ("+(movie.year||"year unknown")+", "+movie.type+")",existing);if(value===null)return;if(value.trim())notes[key]=value.trim();else delete notes[key];persist();render();toast("Note saved")}
-let readingLibrary=safeParse("fw_reading_library",[]);
+let readingLibrary=safeArray("fw_reading_library",[]).filter(x=>x&&typeof x==="object"&&!Array.isArray(x)&&typeof x.title==="string").slice(0,1500);
 let readingSearchResults=[];
 function toggleMainSections(show){document.querySelectorAll(".hero,.stats,.nextwatch,.panel,#grid").forEach(el=>el.style.display=show?"":"none");document.querySelectorAll(".sectionhead").forEach(el=>{if(!el.closest("#readingHub"))el.style.display=show?"":"none"});$("readingHub").style.display=show?"none":"block"}
 function openReadingHub(){toggleMainSections(false);document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.view==="reading"));renderReading();$("readingHub").scrollIntoView({behavior:"smooth",block:"start"})}
@@ -603,8 +606,10 @@ $("importFile").onchange=async e=>{
   const incomingWatchlist=data.watchlist.filter(x=>x.trim()).map(x=>x.trim().slice(0,200)).slice(0,2000);
   const incomingWatched=data.watched.filter(x=>x.trim()).map(x=>x.trim().slice(0,200)).slice(0,2000);
   watchlist=migrateTitleState(new Set([...watchlist,...incomingWatchlist]));watched=migrateTitleState(new Set([...watched,...incomingWatched]));
-  notes=migrateObjectState({...notes,...nextNotes});
-  audienceRatings=migrateObjectState({...audienceRatings,...nextRatings});
+  const mergedNotes={...nextNotes,...notes};
+  const mergedRatings={...nextRatings,...audienceRatings};
+  notes=migrateObjectState(mergedNotes);
+  audienceRatings=migrateObjectState(mergedRatings);
   const movieIdentity=m=>[String(m.title||"").trim().toLocaleLowerCase(),Number(m.year)||0,m.type==="series"?"series":"movie"].join("|");
   const mergedCustom=new Map(customMovies.map(m=>[movieIdentity(m),m]));
   for(const m of nextCustom)if(!mergedCustom.has(movieIdentity(m)))mergedCustom.set(movieIdentity(m),m);
