@@ -258,8 +258,8 @@ async function findPoster(title,year,type){
   const res=await fetch(url);if(!res.ok)return null;const data=await res.json();const results=Object.values(data.query?.pages||{});
   const norm=s=>String(s||'').normalize('NFKD').replace(/[’‘]/g,"'").replace(/[^a-z0-9]+/gi,' ').trim().toLowerCase();
   const wanted=norm(title);
-  const exact=results.find(p=>norm(p.title)===wanted)||results.find(p=>norm(p.title).startsWith(wanted+' '));
-  // Never use a random search result's thumbnail for a different title.
+  const exact=results.find(p=>norm(p.title)===wanted)||results.find(p=>{const pt=norm(p.title);return pt.startsWith(wanted+' ')&&/^\s*\(/.test(String(p.title).slice(String(p.title).toLowerCase().indexOf(title.toLowerCase())+title.length))});
+  // Accept an exact title or a parenthetical disambiguation only; never match a longer unrelated title.
   const image=exact?.thumbnail?.source||null;
   if(image){posterCache[title]=image;try{localStorage.setItem('fw_poster_cache',JSON.stringify(posterCache))}catch(e){}return image}
  }catch(e){}return null
