@@ -101,3 +101,16 @@ if 'data-save="${esc(movieStateKey(m))}"' not in html or 'data-seen="${esc(movie
 if "audienceRatings[movieStateKey(m)]=val" not in html or "notes[key]=value.trim()" not in html:
     raise SystemExit("FAIL: personal rating or note storage is not identity-scoped")
 print("PASS: watchlist, watched status, notes and ratings use title/year/type identity with legacy migration")
+if 'const safeArray=(key,fallback=[])' not in html or 'const safeObject=(key,fallback={})' not in html:
+    raise SystemExit("FAIL: corrupt localStorage JSON shapes are not guarded")
+if 'function uniqueLegacyMovie(title)' not in html or 'return matches.length===1?matches[0]:null' not in html:
+    raise SystemExit("FAIL: ambiguous legacy title state could be assigned to the wrong release")
+if 'const mergedNotes={...nextNotes,...notes}' not in html or 'const mergedRatings={...nextRatings,...audienceRatings}' not in html:
+    raise SystemExit("FAIL: backup restore may overwrite existing notes or ratings")
+if 'safeArray("fw_reading_library",[])' not in html:
+    raise SystemExit("FAIL: malformed reading-library storage can break startup")
+if "event.request.mode==='navigate'" not in sw or "caches.match('./index.html')" not in sw or "url.origin!==location.origin" not in sw:
+    raise SystemExit("FAIL: service-worker offline navigation fallback or origin guard missing")
+if "event.request.method!=='GET'" not in sw or "cache.addAll(CORE)" not in sw:
+    raise SystemExit("FAIL: service-worker should cache only safe GET requests and pre-cache core assets")
+print("PASS: storage shape guards, ambiguous legacy-state preservation, additive note/rating restore, and offline service-worker invariants")
