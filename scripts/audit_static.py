@@ -136,3 +136,19 @@ if 'catch(e){toast("Could not save: device storage may be full")}' not in html:
 if 'catch(e){toast("Could not save reading list: device storage may be full")}' not in html:
     raise SystemExit("FAIL: reading-library storage write failures do not report save failure")
 print("PASS: v4 backup schema compatibility, import validation/size limit, and localStorage read/write failure guards")
+
+# Release-readiness checks for discovery failure paths and responsive/accessibility affordances.
+if 'External search failed. Check your connection and OMDb API key, then retry.' not in html:
+    raise SystemExit("FAIL: external discovery API errors are not surfaced with a recoverable message")
+if 'Could not load live trends. Check your TMDB API Read Access Token and connection, then retry.' not in html:
+    raise SystemExit("FAIL: trending API errors are not surfaced with a recoverable message")
+if 'finally{btn.disabled=false}' not in html:
+    raise SystemExit("FAIL: discovery action buttons may remain disabled after request failure")
+if '@media(max-width:360px)' not in html or '@media(min-width:980px)' not in html:
+    raise SystemExit("FAIL: narrow-screen and wide-screen responsive breakpoints are missing")
+if 'button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible' not in html:
+    raise SystemExit("FAIL: keyboard focus indicator coverage is missing")
+if 'prefers-reduced-motion:reduce' not in html:
+    raise SystemExit("FAIL: reduced-motion accessibility coverage is missing")
+print("PASS: discovery API error recovery, button re-enabling, responsive breakpoints, keyboard focus and reduced-motion coverage")
+
