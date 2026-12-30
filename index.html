@@ -314,6 +314,33 @@ function persist(){localStorage.setItem("fw2_watchlist",JSON.stringify([...watch
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2100)}
 function updateStats(){$("total").textContent=movies.length;$("savedCount").textContent=watchlist.size;$("seenCount").textContent=watched.size}
+async function searchBeyondTitles(query,type){
+ const key=imdbKey();if(!key){$("dataSettingsBtn").click();$("beyondStatus").textContent="Add an OMDb API key in IMDb data settings, then search again.";return}
+ const status=$("beyondStatus"),root=$("beyondResults"),btn=$("beyondSearchBtn");status.textContent="Searching beyond your vault…";root.innerHTML="";btn.disabled=true;
+ try{
+  const u=new URL("https://www.omdbapi.com/");u.searchParams.set("apikey",key);u.searchParams.set("s",query);if(type!=="all")u.searchParams.set("type",type);
+  const res=await fetch(u.toString());if(!res.ok)throw new Error("Network response failed");const data=await res.json();if(data.Response!=="True"||!Array.isArray(data.Search)){status.textContent=data.Error||"No matching titles found. Try a shorter or alternate title.";return}
+  const details=await Promise.all(data.Search.slice(0,8).map(async x=>{try{const v=new URL("https://www.omdbapi.com/");v.searchParams.set("apikey",key);v.searchParams.set("i",x.imdbID);const rr=await fetch(v.toString());const d=await rr.json();return d.Response==="True"?{...x,...d}:x}catch{return x}}));
+  status.textContent="Found "+details.length+" titles outside your current vault.";
+  details.forEach(x=>{
+   const year=(String(x.Year||"").match(/[0-9]{4}/)||[])[0]||"";
+   const exists=movies.some(m=>m.title.toLowerCase()===String(x.Title).toLowerCase()&&Number(m.year||0)===(Number(year)||0));
+   const card=document.createElement("article");card.className="beyond-card";
+   const poster=document.createElement("div");poster.className="beyond-poster";
+   if(x.Poster&&x.Poster!=="N/A"){const img=document.createElement("img");img.src=x.Poster;img.alt="";img.loading="lazy";poster.append(img)}else poster.textContent="✦";
+   const copy=document.createElement("div");copy.className="beyond-copy";
+   const title=document.createElement("strong");title.textContent=x.Title||"Untitled";
+   const meta=document.createElement("small");meta.textContent=(year||"Year unknown")+" · "+(x.Type==="series"?"TV series":"Movie");
+   copy.append(title,meta);
+   if(x.imdbRating&&x.imdbRating!=="N/A"){const badge=document.createElement("span");badge.className="imdb-badge";badge.textContent="IMDb ★ "+x.imdbRating;copy.append(badge)}else{const unavailable=document.createElement("small");unavailable.textContent="IMDb rating unavailable";copy.append(unavailable)}
+   if(x.imdbID){const link=document.createElement("a");link.href="https://www.imdb.com/title/"+x.imdbID+"/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="View on IMDb ↗";copy.append(link)}
+   const add=document.createElement("button");add.className="btn "+(exists?"":"primary");add.type="button";add.textContent=exists?"Already in vault":"＋ Add to vault";add.disabled=exists;
+   add.onclick=()=>{const m={title:String(x.Title||"").slice(0,120),year:Number(year)||null,type:x.Type==="series"?"series":"movie",category:"External Discovery",description:x.Plot&&x.Plot!=="N/A"?String(x.Plot).slice(0,500):"Discovered beyond your original list.",priority:"High",custom:true,imdbID:x.imdbID};if(movies.some(y=>y.title.toLowerCase()===m.title.toLowerCase()&&Number(y.year||0)===(m.year||0))){toast("Already in your vault");add.disabled=true;return}movies.push(m);customMovies.push(m);if(x.imdbRating&&x.imdbRating!=="N/A"){const item={metaVersion:3,_requestedYear:m.year||0,_requestedType:m.type,Title:x.Title,Year:x.Year,Poster:x.Poster!=="N/A"?x.Poster:null,imdbRating:x.imdbRating,imdbVotes:x.imdbVotes,imdbID:x.imdbID,imdbURL:x.imdbID?"https://www.imdb.com/title/"+x.imdbID+"/":null,Plot:x.Plot,fetchedAt:Date.now()};liveMeta[metaKey(m.title,m.year,m.type)]=item;try{localStorage.setItem("fw_imdb_meta",JSON.stringify(liveMeta))}catch(e){}}categories=["All categories",...new Set(movies.map(y=>y.category))];persist();renderChips();render();add.textContent="✓ Added";add.disabled=true;toast("Added "+m.title+" to your vault")};
+   copy.append(add);card.append(poster,copy);root.append(card)
+  });
+ }catch(e){status.textContent="External search failed. Check your connection and OMDb API key, then retry."}finally{btn.disabled=false}
+}
+$("beyondSearchForm").addEventListener("submit",e=>{e.preventDefault();const q=$("beyondQuery").value.trim();if(q.length<2){$("beyondStatus").textContent="Enter at least two characters to search.";return}searchBeyondTitles(q,$("beyondType").value)});
 function renderChips(){$("chips").innerHTML=categories.map(c=>`<button class="chip ${c===category?"active":""}" data-cat="${esc(c)}">${c==="All categories"?"✦ All categories":(icons[c]||"🎬")+" "+esc(c)}</button>`).join("");$("chips").querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderChips();render()})}
 function getMovies(){
  const q=$("search").value.trim().toLowerCase(),view=$("view").value,sort=$("sort").value;
