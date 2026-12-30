@@ -235,24 +235,25 @@ function getMovies(){
  return arr;
 }
 const posterCache=safeParse('fw_poster_cache',{});
-try{if(localStorage.getItem('fw_poster_cache_version')!=='2'){Object.keys(posterCache).forEach(k=>delete posterCache[k]);localStorage.setItem('fw_poster_cache','{}');localStorage.setItem('fw_poster_cache_version','2')}}catch(e){}
+try{if(localStorage.getItem('fw_poster_cache_version')!=='3'){Object.keys(posterCache).forEach(k=>delete posterCache[k]);localStorage.setItem('fw_poster_cache','{}');localStorage.setItem('fw_poster_cache_version','3')}}catch(e){}
 const liveMeta=safeParse('fw_imdb_meta',{});
 const imdbKey=()=>{try{return localStorage.getItem('fw_omdb_key')||''}catch(e){return ''}};
 async function fetchTitleMeta(title,year,type){
  const key=imdbKey(); if(!key)return null;
- const cached=liveMeta[title]; if(cached&&cached.metaVersion>=2&&Date.now()-(cached.fetchedAt||0)<86400000)return cached;
+ const cached=liveMeta[title]; if(cached&&cached.metaVersion>=3&&(!cached._requestedYear||Number(cached._requestedYear)===Number(year)||!year)&&(!cached._requestedType||cached._requestedType===(type==='series'?'series':'movie'))&&Date.now()-(cached.fetchedAt||0)<86400000)return cached;
  try{
   const u=new URL('https://www.omdbapi.com/');u.searchParams.set('apikey',key);u.searchParams.set('t',title);if(year)u.searchParams.set('y',year);u.searchParams.set('type',type==='series'?'series':'movie');
   const res=await fetch(u.toString());if(!res.ok)return null;const d=await res.json();if(d.Response!=='True')return null;
-  const item={metaVersion:2,Title:d.Title,Year:d.Year,Poster:d.Poster!=='N/A'?d.Poster:null,imdbRating:d.imdbRating!=='N/A'?d.imdbRating:null,imdbVotes:d.imdbVotes!=='N/A'?d.imdbVotes:null,imdbID:d.imdbID,imdbURL:d.imdbID?'https://www.imdb.com/title/'+d.imdbID+'/':null,Plot:d.Plot,Runtime:d.Runtime,Genre:d.Genre,Director:d.Director&&d.Director!=='N/A'?d.Director:null,Actors:d.Actors&&d.Actors!=='N/A'?d.Actors:null,Writer:d.Writer&&d.Writer!=='N/A'?d.Writer:null,Language:d.Language&&d.Language!=='N/A'?d.Language:null,Country:d.Country&&d.Country!=='N/A'?d.Country:null,Released:d.Released&&d.Released!=='N/A'?d.Released:null,Rated:d.Rated&&d.Rated!=='N/A'?d.Rated:null,Production:d.Production&&d.Production!=='N/A'?d.Production:null,BoxOffice:d.BoxOffice&&d.BoxOffice!=='N/A'?d.BoxOffice:null,Website:d.Website&&d.Website!=='N/A'?d.Website:null,fetchedAt:Date.now()};
+  const item={metaVersion:3,_requestedYear:Number(year)||0,_requestedType:type==='series'?'series':'movie',Title:d.Title,Year:d.Year,Poster:d.Poster!=='N/A'?d.Poster:null,imdbRating:d.imdbRating!=='N/A'?d.imdbRating:null,imdbVotes:d.imdbVotes!=='N/A'?d.imdbVotes:null,imdbID:d.imdbID,imdbURL:d.imdbID?'https://www.imdb.com/title/'+d.imdbID+'/':null,Plot:d.Plot,Runtime:d.Runtime,Genre:d.Genre,Director:d.Director&&d.Director!=='N/A'?d.Director:null,Actors:d.Actors&&d.Actors!=='N/A'?d.Actors:null,Writer:d.Writer&&d.Writer!=='N/A'?d.Writer:null,Language:d.Language&&d.Language!=='N/A'?d.Language:null,Country:d.Country&&d.Country!=='N/A'?d.Country:null,Released:d.Released&&d.Released!=='N/A'?d.Released:null,Rated:d.Rated&&d.Rated!=='N/A'?d.Rated:null,Production:d.Production&&d.Production!=='N/A'?d.Production:null,BoxOffice:d.BoxOffice&&d.BoxOffice!=='N/A'?d.BoxOffice:null,Website:d.Website&&d.Website!=='N/A'?d.Website:null,fetchedAt:Date.now()};
   liveMeta[title]=item;try{localStorage.setItem('fw_imdb_meta',JSON.stringify(liveMeta))}catch(e){}return item;
  }catch(e){return null}
 }
 function updateImdbBadge(title){const rating=liveMeta[title]?.imdbRating;if(!rating)return;document.querySelectorAll(".card").forEach(card=>{const titleEl=card.querySelector("[data-detail]");if(!titleEl||titleEl.dataset.detail!==title)return;let badge=card.querySelector(".imdb-badge");if(!badge){badge=document.createElement("div");badge.className="imdb-badge";const meta=card.querySelector(".meta");if(meta)meta.after(badge)}badge.textContent="IMDb ★ "+rating})}
+function posterKey(title,year,type){return [String(title||'').trim().toLowerCase(),Number(year)||0,type==='series'?'series':'movie'].join('|')}
 async function findPoster(title,year,type){
- const cached=liveMeta[title];if(cached?.Poster)return cached.Poster;
- if(posterCache[title])return posterCache[title];
- const meta=await fetchTitleMeta(title,year,type);if(meta?.Poster){posterCache[title]=meta.Poster;return meta.Poster}
+ const key=posterKey(title,year,type),cached=liveMeta[title];if(cached?.Poster&&(!cached._requestedYear||Number(cached._requestedYear)===Number(year)||!year)&&(!cached._requestedType||cached._requestedType===(type==='series'?'series':'movie')))return cached.Poster;
+ if(posterCache[key])return posterCache[key];
+ const meta=await fetchTitleMeta(title,year,type);if(meta?.Poster){posterCache[key]=meta.Poster;try{localStorage.setItem('fw_poster_cache',JSON.stringify(posterCache))}catch(e){}return meta.Poster}
  try{
   const query=title+(year?' '+year:'')+(type==='series'?' television series':' film');
   const url='https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(query)+'&gsrnamespace=0&gsrlimit=8&prop=pageimages&pithumbsize=500&format=json&origin=*';
@@ -262,7 +263,7 @@ async function findPoster(title,year,type){
   const exact=results.find(p=>norm(p.title)===wanted)||results.find(p=>{const pt=norm(p.title);return pt.startsWith(wanted+' ')&&/^\s*\(/.test(String(p.title).slice(String(p.title).toLowerCase().indexOf(title.toLowerCase())+title.length))});
   // Accept an exact title or a parenthetical disambiguation only; never match a longer unrelated title.
   const image=exact?.thumbnail?.source||null;
-  if(image){posterCache[title]=image;try{localStorage.setItem('fw_poster_cache',JSON.stringify(posterCache))}catch(e){}return image}
+  if(image){posterCache[key]=image;try{localStorage.setItem('fw_poster_cache',JSON.stringify(posterCache))}catch(e){}return image}
  }catch(e){}return null
 }
 const posterInFlight=new Set();
@@ -275,8 +276,8 @@ function runPosterQueue(){
  while(posterWorkers<6&&posterQueue.length){
   const el=posterQueue.shift();if(!el?.isConnected){continue}
   posterWorkers++;
-  (async()=>{const title=el.dataset.poster,m=movies.find(x=>x.title===title)||{};let meta=liveMeta[title];if(imdbKey()&&(!meta||Date.now()-(meta.fetchedAt||0)>86400000)){meta=await fetchTitleMeta(title,m.year,m.type)}let url=meta?.Poster||posterCache[title]||null;
-   if(!url){if(posterInFlight.has(title)){for(let i=0;i<30&&!url;i++){await new Promise(r=>setTimeout(r,150));url=liveMeta[title]?.Poster||posterCache[title]||null}}else{posterInFlight.add(title);try{url=await findPoster(title,m.year,m.type)}finally{posterInFlight.delete(title)}}}
+  (async()=>{const title=el.dataset.poster,year=Number(el.dataset.year)||0,type=el.dataset.type==='series'?'series':'movie',m=movies.find(x=>x.title===title&&Number(x.year||0)===year&&(x.type==='series'?'series':'movie')===type)||movies.find(x=>x.title===title)||{},key=posterKey(title,year,type);let meta=liveMeta[title];if(imdbKey()&&(!meta||Date.now()-(meta.fetchedAt||0)>86400000)){meta=await fetchTitleMeta(title,m.year,m.type)}let url=(meta?.Poster&&(!meta._requestedYear||Number(meta._requestedYear)===Number(year)||!year)&&(!meta._requestedType||meta._requestedType===type)?meta.Poster:null)||posterCache[key]||null;
+   if(!url){if(posterInFlight.has(title)){for(let i=0;i<30&&!url;i++){await new Promise(r=>setTimeout(r,150));url=liveMeta[title]?.Poster||posterCache[key]||null}}else{posterInFlight.add(title);try{url=await findPoster(title,m.year,m.type)}finally{posterInFlight.delete(title)}}}
    updateImdbBadge(title);if(url&&el.isConnected){const img=document.createElement('img');img.loading='lazy';img.alt=title+' poster';img.src=url;img.onerror=()=>{img.remove();el.innerHTML='<div class="poster-fallback">'+(icons[m.category]||'🎬')+'</div>'};el.innerHTML='';el.appendChild(img)}
    else if(el.isConnected){el.dataset.posterQueued='0';el.title='Poster unavailable offline. Reopen while connected to try again.'}
   })().finally(()=>{posterWorkers--;runPosterQueue()});
@@ -292,7 +293,7 @@ function render(){
  $("listTitle").textContent=view==="series"?"TV Series":view==="movies"?"Movies":view==="watch"?"Your watchlist":view==="watched"?"Already watched":view==="unwatched"?"Waiting to be discovered":category==="All categories"?"The vault":category;
  $("resultInfo").textContent=`${arr.length} title${arr.length===1?"":"s"} · ${category==="All categories"?"18 story categories":category}`;
  $("grid").innerHTML=arr.length?arr.map((m,i)=>`<article class="card" style="animation-delay:${Math.min(i,12)*25}ms">
-  <div class="cardtop"><div class="poster" data-poster="${esc(m.title)}"><div class="poster-fallback">${icons[m.category]||"🎬"}</div></div><div><div class="title tap-title" data-detail="${esc(m.title)}">${esc(m.title)}</div><div class="meta">${m.year||"Year unknown"} · ${esc(m.category)}</div>${liveMeta[m.title]?.imdbRating?`<div class="imdb-badge">IMDb ★ ${esc(liveMeta[m.title].imdbRating)}</div>`:""}${Object.prototype.hasOwnProperty.call(audienceRatings,m.title)?`<div class="personal-badge">Your ★ ${esc(audienceRatings[m.title])}/10</div>`:""}</div></div>
+  <div class="cardtop"><div class="poster" data-poster="${esc(m.title)}" data-year="${Number(m.year)||0}" data-type="${m.type==='series'?'series':'movie'}"><div class="poster-fallback">${icons[m.category]||"🎬"}</div></div><div><div class="title tap-title" data-detail="${esc(m.title)}">${esc(m.title)}</div><div class="meta">${m.year||"Year unknown"} · ${esc(m.category)}</div>${liveMeta[m.title]?.imdbRating?`<div class="imdb-badge">IMDb ★ ${esc(liveMeta[m.title].imdbRating)}</div>`:""}${Object.prototype.hasOwnProperty.call(audienceRatings,m.title)?`<div class="personal-badge">Your ★ ${esc(audienceRatings[m.title])}/10</div>`:""}</div></div>
   <div class="badges"><span class="badge ${m.priority==="Top"?"top":""}">${m.priority==="Top"?"✦ Must-consider":m.priority==="High"?"★ Strong pick":"Explore"}</span>${watched.has(m.title)?'<span class="badge seen">✓ Watched</span>':''}${notes[m.title]?'<span class="badge">✎ Note saved</span>':''}</div>
   <div class="desc">${esc(m.description)}</div>
   <div class="cardactions"><button class="${watchlist.has(m.title)?"saved":""}" data-save="${esc(m.title)}">${watchlist.has(m.title)?"✓ Saved":"♡ Watchlist"}</button><button class="${watched.has(m.title)?"seen":""}" data-seen="${esc(m.title)}">${watched.has(m.title)?"✓ Watched":"Mark watched"}</button><button data-note="${esc(m.title)}">✎ ${notes[m.title]?"Edit note":"Add note"}</button><button data-detail="${esc(m.title)}">◈ Details & similar</button></div>
