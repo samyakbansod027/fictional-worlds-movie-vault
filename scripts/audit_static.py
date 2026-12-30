@@ -116,3 +116,18 @@ if "event.request.mode==='navigate'" not in sw or "caches.match('./index.html')"
 if "event.request.method!=='GET'" not in sw or "cache.addAll(CORE)" not in sw:
     raise SystemExit("FAIL: service-worker should cache only safe GET requests and pre-cache core assets")
 print("PASS: storage shape guards, ambiguous legacy-state preservation, additive note/rating restore, and offline service-worker invariants")
+
+# Backup compatibility and failure-path regression checks.
+if 'JSON.stringify({version:4,watchlist:[...watchlist],watched:[...watched],notes,customMovies,ratings:audienceRatings,readingLibrary}' not in html:
+    raise SystemExit("FAIL: current backup export schema/version changed unexpectedly")
+if 'if(!plainObject(data)||!stringList(data.watchlist)||!stringList(data.watched))throw new Error("invalid")' not in html:
+    raise SystemExit("FAIL: backup restore no longer validates the required collection schema")
+if 'if(file.size>5*1024*1024)throw new Error("too large")' not in html:
+    raise SystemExit("FAIL: backup restore file-size safety limit is missing")
+if 'const safeParse=(key, fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}' not in html:
+    raise SystemExit("FAIL: unavailable or corrupt localStorage reads are not guarded")
+if 'catch(e){toast("Could not save: device storage may be full")}' not in html:
+    raise SystemExit("FAIL: primary storage write failures do not report save failure")
+if 'catch(e){toast("Could not save reading list: device storage may be full")}' not in html:
+    raise SystemExit("FAIL: reading-library storage write failures do not report save failure")
+print("PASS: v4 backup schema compatibility, import validation/size limit, and localStorage read/write failure guards")
