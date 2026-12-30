@@ -311,7 +311,7 @@ $("addMovieBtn").onclick=openAddMovie;$("cancelAddMovie").onclick=()=>$("addMovi
 function editNote(title){const existing=notes[title]||"";const value=prompt("Personal note for "+title+" (why you want to watch it, rating, etc.)",existing);if(value===null)return;if(value.trim())notes[title]=value.trim();else delete notes[title];persist();render();toast("Note saved")}
 let readingLibrary=safeParse("fw_reading_library",[]);
 let readingSearchResults=[];
-function toggleMainSections(show){document.querySelectorAll(".hero,.stats,.nextwatch,.panel,.sectionhead,#grid").forEach(el=>el.style.display=show?"":"none");$("readingHub").style.display=show?"none":"block"}
+function toggleMainSections(show){document.querySelectorAll(".hero,.stats,.nextwatch,.panel,#grid").forEach(el=>el.style.display=show?"":"none");document.querySelectorAll(".sectionhead").forEach(el=>{if(!el.closest("#readingHub"))el.style.display=show?"":"none"});$("readingHub").style.display=show?"none":"block"}
 function openReadingHub(){toggleMainSections(false);document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.view==="reading"));renderReading();$("readingHub").scrollIntoView({behavior:"smooth",block:"start"})}
 function closeReadingHub(){toggleMainSections(true)}
 function persistReading(){try{localStorage.setItem("fw_reading_library",JSON.stringify(readingLibrary))}catch(e){toast("Could not save reading list: device storage may be full")}}
