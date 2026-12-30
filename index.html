@@ -110,6 +110,38 @@ img{max-width:100%}
  html{scroll-behavior:auto}
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Cinematic home art and external discovery */
+.cinematic-art{min-height:330px!important;isolation:isolate;background:radial-gradient(ellipse at 50% 45%,#4c367b 0%,#171b32 43%,#0c111c 78%)!important}
+.art-glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#9a79ff55,transparent 36%),radial-gradient(circle at 90% 10%,#78e8ef2c,transparent 28%)}
+.art-orbit{position:absolute;width:78%;height:52%;left:11%;top:20%;border:1px solid #b8a0ff55;border-radius:50%;transform:rotate(-24deg);box-shadow:0 0 38px #9c82ff17}
+.art-poster{position:absolute;width:28%;height:55%;border:1px solid #ffffff50;border-radius:13px;box-shadow:0 20px 38px #0008;display:flex;flex-direction:column;justify-content:space-between;padding:12px;overflow:hidden;transform-origin:center;background:linear-gradient(160deg,#624ba2,#172a4a 52%,#111520)}
+.art-poster:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#ffffff2b,transparent 40%,#0005);pointer-events:none}
+.art-poster span{font-size:clamp(25px,4vw,42px);position:relative;text-shadow:0 4px 20px #0008}
+.art-poster small{position:relative;font-size:9px;letter-spacing:.17em;line-height:1.6;font-weight:900}
+.poster-a{left:9%;top:22%;transform:rotate(-12deg);background:linear-gradient(150deg,#6c4a9f,#1a294d 60%,#111520)}
+.poster-b{left:36%;top:12%;z-index:2;transform:rotate(3deg);background:linear-gradient(150deg,#2d858a,#20305b 50%,#111520)}
+.poster-c{right:8%;top:24%;transform:rotate(11deg);background:linear-gradient(150deg,#b36b57,#4a285b 50%,#111520)}
+.art-caption{position:absolute;z-index:3;left:26%;bottom:8%;padding:11px 15px;border:1px solid #ffffff2a;border-radius:14px;background:#0a0d17d9;backdrop-filter:blur(14px);box-shadow:0 12px 30px #0005}
+.art-caption span{display:block;color:var(--cyan);font-size:8px;font-weight:900;letter-spacing:.15em;margin-bottom:5px}
+.art-caption strong{font-size:19px;line-height:1.05;letter-spacing:-.04em}
+.art-spark{position:absolute;color:#e1d8ff;text-shadow:0 0 20px #b8a0ff;font-size:22px}.spark-a{top:12%;right:20%}.spark-b{left:15%;bottom:13%;font-size:15px}
+.beyond-section{margin:28px 0 24px;padding:18px;border:1px solid #b8a0ff25;border-radius:24px;background:linear-gradient(145deg,#161628eF,#0e131edb);box-shadow:var(--shadow)}
+.beyond-source{flex:0 0 auto;padding:5px 8px;border:1px solid #f5c51855;border-radius:8px;color:#f5c518;font-size:9px;font-weight:900;letter-spacing:.12em}
+.beyond-search{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:9px;align-items:center}
+.beyond-search select{min-width:0;width:100%;padding:13px;background:#080a10;border:1px solid var(--line);border-radius:13px;color:var(--text)}
+.beyond-status{font-size:12px;color:var(--muted);margin:11px 2px}
+.beyond-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.beyond-card{display:flex;gap:11px;min-width:0;padding:10px;border:1px solid #ffffff14;border-radius:15px;background:#ffffff05}
+.beyond-poster{flex:0 0 76px;width:76px;height:112px;overflow:hidden;border-radius:9px;background:linear-gradient(145deg,#514078,#193d4a);display:grid;place-items:center;font-size:24px}
+.beyond-poster img{width:100%;height:100%;object-fit:cover;object-position:top}
+.beyond-copy{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.beyond-copy strong{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.beyond-copy small{color:var(--muted);font-size:10px}
+.beyond-copy .imdb-badge{margin:0}
+.beyond-copy .btn{margin-top:auto;padding:7px 9px;font-size:11px;min-height:36px}
+.beyond-copy a{color:var(--cyan);font-size:11px;text-decoration:none}
+@media(max-width:560px){.cinematic-art{min-height:245px!important}.art-poster{height:53%;padding:8px}.art-poster small{font-size:7px}.art-caption{left:22%;bottom:7%;padding:9px 11px}.art-caption strong{font-size:16px}.beyond-section{padding:12px}.beyond-search{grid-template-columns:minmax(0,1fr) 1fr}.beyond-search .searchbox{grid-column:1/-1}.beyond-search button{grid-column:1/-1;width:100%}.beyond-grid{grid-template-columns:1fr}.beyond-poster{flex-basis:70px;width:70px;height:104px}}
 </style>
 </head>
 <body>
@@ -127,7 +159,7 @@ img{max-width:100%}
    <p class="herotext">A curated vault for impossible worlds, deep lore, wild concepts, strange creatures and stories that stay with you. Save your picks. Track your progress. Find your next great watch.</p>
    <div class="heroactions"><button class="btn primary" id="surpriseBtn">✦ Surprise me</button><button class="btn" id="continueBtn">▶ My watchlist</button></div>
   </div>
-  <div class="heroart" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orbit"></div><div class="planet"></div></div>
+  <div class="heroart cinematic-art" aria-hidden="true"><div class="art-glow"></div><div class="art-orbit"></div><div class="art-poster poster-a"><span>✦</span><small>WORLDS<br>UNKNOWN</small></div><div class="art-poster poster-b"><span>◈</span><small>BEYOND<br>REALITY</small></div><div class="art-poster poster-c"><span>☾</span><small>STORIES<br>UNBOUND</small></div><div class="art-caption"><span>CURATED FOR THE CURIOUS</span><strong>One vault.<br>Infinite worlds.</strong></div><div class="art-spark spark-a">✧</div><div class="art-spark spark-b">✦</div></div>
  </section>
  <div class="stats">
   <div class="stat"><div class="statnum" id="total">0</div><div class="statlabel">In the vault</div></div>
@@ -140,7 +172,13 @@ img{max-width:100%}
  <div class="sectionhead"><div><h2>✦ Your Next Watch</h2><p>Personal picks based on your taste. Mark anything watched to refresh suggestions.</p></div></div>
  <div id="recommendations" class="rec-grid" aria-live="polite"></div>
 </section>
-<section class="panel" aria-label="Movie filters">
+<section class="beyond-section" aria-labelledby="beyondTitle">
+ <div class="sectionhead"><div><div class="kicker">Outside your collection</div><h2 id="beyondTitle">🌌 Beyond Your List</h2><p>Search the wider movie and TV universe—not just titles already saved in your vault.</p></div><span class="beyond-source">IMDb DATA</span></div>
+ <form id="beyondSearchForm" class="beyond-search"><label class="searchbox"><span>⌕</span><input id="beyondQuery" type="search" maxlength="120" placeholder="Search any movie or TV series…" aria-label="Search titles beyond your list"></label><select id="beyondType" aria-label="External title type"><option value="all">Movies & series</option><option value="movie">Movies</option><option value="series">TV series</option></select><button class="btn primary" id="beyondSearchBtn" type="submit">Discover</button></form>
+ <p id="beyondStatus" class="beyond-status" role="status">Connect an OMDb API key using “IMDb data” to search external titles and display IMDb ratings. Your key stays in this browser.</p>
+ <div id="beyondResults" class="beyond-grid" aria-live="polite"></div>
+ </section>
+ <section class="panel" aria-label="Movie filters">
  <div class="searchrow">
   <label class="searchbox"><span>⌕</span><input id="search" type="search" placeholder="Search title, category, vibe…" autocomplete="off" aria-label="Search movies"></label>
   <div class="filters">
