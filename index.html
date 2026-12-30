@@ -348,8 +348,8 @@ async function searchBeyondTitles(query,type){
  const status=$("beyondStatus"),root=$("beyondResults"),btn=$("beyondSearchBtn");status.textContent="Searching beyond your vault…";root.innerHTML="";btn.disabled=true;
  try{
   const u=new URL("https://www.omdbapi.com/");u.searchParams.set("apikey",key);u.searchParams.set("s",query);if(type!=="all")u.searchParams.set("type",type);
-  const res=await fetch(u.toString());if(!res.ok)throw new Error("Network response failed");const data=await res.json();if(data.Response!=="True"||!Array.isArray(data.Search)){status.textContent=data.Error||"No matching titles found. Try a shorter or alternate title.";return}
-  const details=await Promise.all(data.Search.slice(0,8).map(async x=>{try{const v=new URL("https://www.omdbapi.com/");v.searchParams.set("apikey",key);v.searchParams.set("i",x.imdbID);const rr=await fetch(v.toString());const d=await rr.json();return d.Response==="True"?{...x,...d}:x}catch{return x}}));
+  const res=await fetchWithTimeout(u.toString());if(!res.ok)throw new Error("Network response failed");const data=await res.json();if(data.Response!=="True"||!Array.isArray(data.Search)){status.textContent=data.Error||"No matching titles found. Try a shorter or alternate title.";return}
+  const details=await Promise.all(data.Search.slice(0,8).map(async x=>{try{const v=new URL("https://www.omdbapi.com/");v.searchParams.set("apikey",key);v.searchParams.set("i",x.imdbID);const rr=await fetchWithTimeout(v.toString());const d=await rr.json();return d.Response==="True"?{...x,...d}:x}catch{return x}}));
   status.textContent="Found "+details.length+" titles outside your current vault.";
   details.forEach(x=>{
    const year=(String(x.Year||"").match(/[0-9]{4}/)||[])[0]||"";
@@ -377,12 +377,12 @@ async function loadTrendingToday(){
  if(!key){status.textContent="Connect a TMDB API key to load today's live trending chart. Your key stays on this device.";return}
  btn.disabled=true;status.textContent="Loading today's global trending movies…";root.replaceChildren();
  try{
-  const res=await fetch("https://api.themoviedb.org/3/trending/movie/day?language=en-US",{headers:{Authorization:"Bearer "+key,accept:"application/json"}});
+  const res=await fetchWithTimeout("https://api.themoviedb.org/3/trending/movie/day?language=en-US",{headers:{Authorization:"Bearer "+key,accept:"application/json"}},15000);
   if(!res.ok)throw new Error("TMDB request failed ("+res.status+")");
   const data=await res.json();const titles=(data.results||[]).slice(0,8);
   if(!titles.length){status.textContent="No trending titles were returned today. Try refreshing later.";return}
   const omdb=imdbKey();
-  const results=await Promise.all(titles.map(async x=>{let imdbRating=null,imdbID=null;if(omdb){try{const u=new URL("https://www.omdbapi.com/");u.searchParams.set("apikey",omdb);u.searchParams.set("t",x.title||x.name||"");u.searchParams.set("y",String((x.release_date||"").slice(0,4)));u.searchParams.set("type","movie");const r=await fetch(u.toString());const d=await r.json();if(d.Response==="True"){imdbRating=d.imdbRating!=="N/A"?d.imdbRating:null;imdbID=d.imdbID||null}}catch(e){}}return {...x,imdbRating,imdbID}}));
+  const results=await Promise.all(titles.map(async x=>{let imdbRating=null,imdbID=null;if(omdb){try{const u=new URL("https://www.omdbapi.com/");u.searchParams.set("apikey",omdb);u.searchParams.set("t",x.title||x.name||"");u.searchParams.set("y",String((x.release_date||"").slice(0,4)));u.searchParams.set("type","movie");const r=await fetchWithTimeout(u.toString());const d=await r.json();if(d.Response==="True"){imdbRating=d.imdbRating!=="N/A"?d.imdbRating:null;imdbID=d.imdbID||null}}catch(e){}}return {...x,imdbRating,imdbID}}));
   status.textContent="Live daily global trending chart · "+results.length+" movies · TMDB";
   $("trendingDate").textContent="Updated "+new Date().toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   results.forEach((x,i)=>{
@@ -424,12 +424,13 @@ const liveMeta=safeParse('fw_imdb_meta',{});
  function metaKey(title,year,type){return [String(title||'').trim().toLowerCase(),Number(year)||0,type==='series'?'series':'movie'].join('|')}
  function titleMeta(title,year,type){return liveMeta[metaKey(title,year,type)]||(()=>{const item=liveMeta[title];return item&&Number(item._requestedYear||0)===(Number(year)||0)&&item._requestedType===(type==='series'?'series':'movie')?item:null})()}
 const imdbKey=()=>{try{return localStorage.getItem('fw_omdb_key')||''}catch(e){return ''}};
+async function fetchWithTimeout(url,options={},timeoutMs=12000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal})}finally{clearTimeout(timer)}}
 async function fetchTitleMeta(title,year,type){
  const key=imdbKey(); if(!key)return null;
  const scopedKey=metaKey(title,year,type),cached=liveMeta[scopedKey]||(()=>{const item=liveMeta[title];return item&&Number(item._requestedYear||0)===(Number(year)||0)&&item._requestedType===(type==='series'?'series':'movie')?item:null})(); if(cached&&cached.metaVersion>=3&&Number(cached._requestedYear||0)===(Number(year)||0)&&cached._requestedType===(type==='series'?'series':'movie')&&Date.now()-(cached.fetchedAt||0)<86400000)return cached;
  try{
   const u=new URL('https://www.omdbapi.com/');u.searchParams.set('apikey',key);u.searchParams.set('t',title);if(year)u.searchParams.set('y',year);u.searchParams.set('type',type==='series'?'series':'movie');
-  const res=await fetch(u.toString());if(!res.ok)return cached||null;const d=await res.json();if(d.Response!=='True')return cached||null;
+  const res=await fetchWithTimeout(u.toString());if(!res.ok)return cached||null;const d=await res.json();if(d.Response!=='True')return cached||null;
   const item={metaVersion:3,_requestedYear:Number(year)||0,_requestedType:type==='series'?'series':'movie',Title:d.Title,Year:d.Year,Poster:d.Poster!=='N/A'?d.Poster:null,imdbRating:d.imdbRating!=='N/A'?d.imdbRating:null,imdbVotes:d.imdbVotes!=='N/A'?d.imdbVotes:null,imdbID:d.imdbID,imdbURL:d.imdbID?'https://www.imdb.com/title/'+d.imdbID+'/':null,Plot:d.Plot,Runtime:d.Runtime,Genre:d.Genre,Director:d.Director&&d.Director!=='N/A'?d.Director:null,Actors:d.Actors&&d.Actors!=='N/A'?d.Actors:null,Writer:d.Writer&&d.Writer!=='N/A'?d.Writer:null,Language:d.Language&&d.Language!=='N/A'?d.Language:null,Country:d.Country&&d.Country!=='N/A'?d.Country:null,Released:d.Released&&d.Released!=='N/A'?d.Released:null,Rated:d.Rated&&d.Rated!=='N/A'?d.Rated:null,Production:d.Production&&d.Production!=='N/A'?d.Production:null,BoxOffice:d.BoxOffice&&d.BoxOffice!=='N/A'?d.BoxOffice:null,Website:d.Website&&d.Website!=='N/A'?d.Website:null,fetchedAt:Date.now()};
   liveMeta[scopedKey]=item;liveMeta[title]=item;try{localStorage.setItem('fw_imdb_meta',JSON.stringify(liveMeta))}catch(e){}return item;
  }catch(e){return cached||null}
@@ -443,7 +444,7 @@ async function findPoster(title,year,type){
  try{
   const query=title+(year?' '+year:'')+(type==='series'?' television series':' film');
   const url='https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(query)+'&gsrnamespace=0&gsrlimit=8&prop=pageimages&pithumbsize=500&format=json&origin=*';
-  const res=await fetch(url);if(!res.ok)return null;const data=await res.json();const results=Object.values(data.query?.pages||{});
+  const res=await fetchWithTimeout(url);if(!res.ok)return null;const data=await res.json();const results=Object.values(data.query?.pages||{});
   const norm=s=>String(s||'').normalize('NFKD').replace(/[’‘]/g,"'").replace(/[^a-z0-9]+/gi,' ').trim().toLowerCase();
   const wanted=norm(title);
   const exact=results.find(p=>norm(p.title)===wanted)||results.find(p=>{const pt=norm(p.title);return pt.startsWith(wanted+' ')&&/^\s*\(/.test(String(p.title).slice(String(p.title).toLowerCase().indexOf(title.toLowerCase())+title.length))});
