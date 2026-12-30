@@ -115,6 +115,9 @@ if "event.request.mode==='navigate'" not in sw or "caches.match('./index.html')"
     raise SystemExit("FAIL: service-worker offline navigation fallback or origin guard missing")
 if "event.request.method!=='GET'" not in sw or "cache.addAll(CORE)" not in sw:
     raise SystemExit("FAIL: service-worker should cache only safe GET requests and pre-cache core assets")
+if sw.count("await cache.put(event.request,response.clone())") != 2:
+    raise SystemExit("FAIL: service-worker cache writes must finish before successful responses settle")
+print("PASS: service-worker cache writes are awaited to reduce immediate-offline navigation races")
 print("PASS: storage shape guards, ambiguous legacy-state preservation, additive note/rating restore, and offline service-worker invariants")
 
 # Backup compatibility and failure-path regression checks.
