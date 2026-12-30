@@ -106,6 +106,7 @@ footer{padding:25px 4px 0;color:var(--muted);font-size:11px;text-align:center}
   <label>Title or keyword<input id="readingQuery" type="search" maxlength="160" placeholder="Try Omniscient Reader, Dune, Solo Leveling…"></label>
   <label>Category<select id="readingKind"><option value="novel">Novels / Books</option><option value="manga">Manga (Japan)</option><option value="manhwa">Manhwa (Korea)</option><option value="manhua">Manhua (China)</option></select></label>
   <button class="btn" id="readingSearchBtn" type="button">⌕ Search online</button>
+  <button class="pillbtn" id="readingDiscoverBtn" type="button">✦ Discover picks</button>
   <button class="pillbtn" id="readingManualBtn" type="button">＋ Add manually</button>
  </div>
  <p id="readingStatus" class="meter-caption">Books search uses Open Library; comics search uses AniList metadata. Results depend on those catalogues and internet access.</p>
@@ -354,10 +355,31 @@ async function searchReadingOnline(){
  }catch(e){readingSearchResults=[];$("readingStatus").textContent="Online search failed or was blocked. You can add the title manually; catalogue coverage is not complete."}
  finally{btn.disabled=false;btn.textContent="⌕ Search online";renderReading()}
 }
+async function discoverReadingPicks(){
+ const kind=$("readingKind").value,btn=$("readingDiscoverBtn");
+ btn.disabled=true;btn.textContent="Finding picks…";$("readingStatus").textContent="Loading popular catalogue picks…";
+ try{
+  if(kind==="novel"){
+   const subjects=["fantasy","science_fiction","mystery"];
+   const subject=subjects[Math.floor(Math.random()*subjects.length)];
+   const url="https://openlibrary.org/search.json?subject="+encodeURIComponent(subject)+"&sort=editions&limit=18&fields=title,author_name,first_publish_year,cover_i,key,subject";
+   const res=await fetch(url);if(!res.ok)throw Error("Open Library unavailable");const data=await res.json();
+   readingSearchResults=(data.docs||[]).map(x=>({title:x.title||"Untitled",kind:"Novel",author:(x.author_name||[]).slice(0,2).join(", "),year:x.first_publish_year||"",cover:x.cover_i?"https://covers.openlibrary.org/b/id/"+x.cover_i+"-M.jpg":"",url:x.key?"https://openlibrary.org"+x.key:"",description:(x.subject||[]).slice(0,8).join(" · "),source:"Open Library"}));
+   $("readingStatus").textContent="Discovery picks from Open Library ("+subject.replace("_"," ")+"). Catalogue popularity is only a rough signal, not a quality guarantee.";
+  }else{
+   const query='query { Page(page: 1, perPage: 24) { media(type: MANGA, isAdult: false, sort: [TRENDING_DESC, POPULARITY_DESC], countryOfOrigin: "'+({manga:"JP",manhwa:"KR",manhua:"CN"}[kind])+'") { id title { english romaji native } coverImage { large } description siteUrl startDate { year } chapters genres countryOfOrigin format } } }';
+   const res=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query})});
+   if(!res.ok)throw Error("AniList unavailable");const data=await res.json();
+   readingSearchResults=(data.data?.Page?.media||[]).map(x=>({title:x.title.english||x.title.romaji||x.title.native||"Untitled",kind:kind==="manga"?"Manga":kind==="manhwa"?"Manhwa":"Manhua",author:"",year:x.startDate?.year||"",cover:x.coverImage?.large||"",url:x.siteUrl||"",description:(x.description||"").replace(/<[^>]*>/g,"").slice(0,250),total:x.chapters||0,source:"AniList"}));
+   $("readingStatus").textContent=readingSearchResults.length?"Popular/trending "+kind+" catalogue picks. Ranking is a discovery signal, not a quality guarantee.":"No matching picks in this catalogue right now.";
+  }
+ }catch(e){readingSearchResults=[];$("readingStatus").textContent="Could not load recommendations. Try Search online or add a title manually."}
+ finally{btn.disabled=false;btn.textContent="✦ Discover picks";renderReading()}
+}
 function addReadingManual(){const title=prompt("Title of the novel, manga, manhwa or manhua:");if(!title||!title.trim())return;const kind=$("readingKind").value;readingLibrary.unshift({id:String(Date.now()),title:title.trim(),kind:kind==="novel"?"Novel":kind==="manga"?"Manga":kind==="manhwa"?"Manhwa":"Manhua",author:"",year:"",cover:"",url:"",description:"",status:"To Read",progress:0,total:0,rating:""});persistReading();renderReading();toast("Added manually")}
 function setView(v){if(v==="reading"){openReadingHub();return}closeReadingHub();$("view").value=v;render();document.querySelector(".panel").scrollIntoView({behavior:"smooth",block:"start"})}
 $("search").addEventListener("input",render);$("view").addEventListener("change",render);$("sort").addEventListener("change",render);
-$("readingSearchBtn").onclick=searchReadingOnline;$("readingManualBtn").onclick=addReadingManual;$("readingStatusFilter").onchange=renderReading;$("readingQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchReadingOnline()});
+$("readingSearchBtn").onclick=searchReadingOnline;$("readingDiscoverBtn").onclick=discoverReadingPicks;$("readingManualBtn").onclick=addReadingManual;$("readingStatusFilter").onchange=renderReading;$("readingQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchReadingOnline()});
 $("clearBtn").onclick=()=>{$("search").value="";$("view").value="all";$("sort").value="recommended";category="All categories";renderChips();render();toast("Filters reset")};
 document.querySelectorAll(".navbtn").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $("continueBtn").onclick=()=>setView("watch");
