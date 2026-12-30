@@ -327,7 +327,7 @@ async function searchBeyondTitles(query,type){
    const exists=movies.some(m=>m.title.toLowerCase()===String(x.Title).toLowerCase()&&Number(m.year||0)===(Number(year)||0));
    const card=document.createElement("article");card.className="beyond-card";
    const poster=document.createElement("div");poster.className="beyond-poster";
-   if(x.Poster&&x.Poster!=="N/A"){const img=document.createElement("img");img.src=x.Poster;img.alt="";img.loading="lazy";poster.append(img)}else poster.textContent="✦";
+   if(x.Poster&&x.Poster!=="N/A"&&/^https:\/\//i.test(x.Poster)){const img=document.createElement("img");img.src=x.Poster;img.alt="";img.loading="lazy";img.onerror=()=>{poster.textContent="✦";img.remove()};poster.append(img)}else poster.textContent="✦";
    const copy=document.createElement("div");copy.className="beyond-copy";
    const title=document.createElement("strong");title.textContent=x.Title||"Untitled";
    const meta=document.createElement("small");meta.textContent=(year||"Year unknown")+" · "+(x.Type==="series"?"TV series":"Movie");
