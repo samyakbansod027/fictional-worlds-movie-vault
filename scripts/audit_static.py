@@ -62,7 +62,7 @@ if 'img.onerror=()=>{img.remove();poster.append(document.createTextNode("✦"))}
     raise SystemExit("FAIL: trending poster graceful fallback missing")
 if 'id="beyondSearchForm"' not in html or 'function searchBeyondTitles(query,type)' not in html:
     raise SystemExit("FAIL: Beyond Your List search flow missing")
-if "fictional-worlds-v8" not in sw:
+if "fictional-worlds-v9" not in sw:
     raise SystemExit("FAIL: service worker cache version was not bumped for this release")
 
 print(f"PASS: required files and manifest valid")
