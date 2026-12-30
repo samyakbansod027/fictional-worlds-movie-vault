@@ -8,14 +8,16 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==location.origin)return;
   const isPage=event.request.mode==='navigate'||url.pathname.endsWith('/index.html')||url.pathname.endsWith('/');
   if(isPage){
-    event.respondWith(fetch(event.request).then(response=>{
-      if(response.ok)caches.open(CACHE).then(cache=>cache.put(event.request,response.clone()));
+    event.respondWith(fetch(event.request).then(async response=>{
+      // Finish the cache write before the navigation response settles, so an immediate offline reload
+      // cannot race the service worker's best-effort background cache operation.
+      if(response.ok){try{const cache=await caches.open(CACHE);await cache.put(event.request,response.clone())}catch{}}
       return response;
     }).catch(()=>caches.match(event.request).then(hit=>hit||caches.match('./index.html'))));
     return;
   }
-  event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request).then(response=>{
-    if(response.ok)caches.open(CACHE).then(cache=>cache.put(event.request,response.clone()));
+  event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request).then(async response=>{
+    if(response.ok){try{const cache=await caches.open(CACHE);await cache.put(event.request,response.clone())}catch{}}
     return response;
   })));
 });
