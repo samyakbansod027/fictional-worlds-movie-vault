@@ -350,10 +350,11 @@ async function searchReadingOnline(){
    const res=await fetch(url);if(!res.ok)throw Error("Open Library unavailable");const data=await res.json();
    readingSearchResults=(data.docs||[]).map(x=>({title:x.title||"Untitled",kind:"Novel",author:(x.author_name||[]).slice(0,2).join(", "),year:x.first_publish_year||"",cover:x.cover_i?"https://covers.openlibrary.org/b/id/"+x.cover_i+"-M.jpg":"",url:x.key?"https://openlibrary.org"+x.key:"",description:(x.subject||[]).slice(0,8).join(" · "),source:"Open Library"}));
   }else{
-   const query='query ($search: String) { Page(page: 1, perPage: 18) { media(search: $search, type: MANGA, isAdult: false, sort: SEARCH_MATCH) { id title { english romaji native } coverImage { large } description siteUrl startDate { year } chapters genres countryOfOrigin format } } }';
-   const res=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query,variables:{search:q}})});
-   if(!res.ok)throw Error("AniList unavailable");const data=await res.json();
-   readingSearchResults=(data.data?.Page?.media||[]).filter(x=>kind==="manga"?x.countryOfOrigin==="JP":kind==="manhwa"?x.countryOfOrigin==="KR":x.countryOfOrigin==="CN").map(x=>({title:x.title.english||x.title.romaji||x.title.native||"Untitled",kind:kind==="manga"?"Manga":kind==="manhwa"?"Manhwa":"Manhua",author:"",year:x.startDate?.year||"",cover:x.coverImage?.large||"",url:x.siteUrl||"",description:(x.description||"").replace(/<[^>]*>/g,"").slice(0,250),total:x.chapters||0,source:"AniList"}));
+   const country=kind==="manga"?"JP":kind==="manhwa"?"KR":"CN";
+   const query='query ($search: String, $country: CountryCode) { Page(page: 1, perPage: 18) { media(search: $search, type: MANGA, countryOfOrigin: $country, isAdult: false, sort: SEARCH_MATCH) { id title { english romaji native } coverImage { large } description siteUrl startDate { year } chapters genres countryOfOrigin format } } }';
+   const res=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query,variables:{search:q,country}})});
+   if(!res.ok)throw Error("AniList unavailable");const data=await res.json();if(data.errors?.length)throw Error("AniList query failed");
+   readingSearchResults=(data.data?.Page?.media||[]).map(x=>({title:x.title.english||x.title.romaji||x.title.native||"Untitled",kind:kind==="manga"?"Manga":kind==="manhwa"?"Manhwa":"Manhua",author:"",year:x.startDate?.year||"",cover:x.coverImage?.large||"",url:x.siteUrl||"",description:(x.description||"").replace(/<[^>]*>/g,"").slice(0,250),total:x.chapters||0,source:"AniList"}));
   }
   $("readingStatus").textContent=readingSearchResults.length?"Found "+readingSearchResults.length+" catalogue result(s). Verify the edition before adding.":"No matching results in this catalogue. Try another spelling or add manually.";
  }catch(e){readingSearchResults=[];$("readingStatus").textContent="Online search failed or was blocked. You can add the title manually; catalogue coverage is not complete."}
