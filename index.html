@@ -142,6 +142,21 @@ img{max-width:100%}
 .beyond-copy .btn{margin-top:auto;padding:7px 9px;font-size:11px;min-height:36px}
 .beyond-copy a{color:var(--cyan);font-size:11px;text-decoration:none}
 @media(max-width:560px){.cinematic-art{min-height:245px!important}.art-poster{height:53%;padding:8px}.art-poster small{font-size:7px}.art-caption{left:22%;bottom:7%;padding:9px 11px}.art-caption strong{font-size:16px}.beyond-section{padding:12px}.beyond-search{grid-template-columns:minmax(0,1fr) 1fr}.beyond-search .searchbox{grid-column:1/-1}.beyond-search button{grid-column:1/-1;width:100%}.beyond-grid{grid-template-columns:1fr}.beyond-poster{flex-basis:70px;width:70px;height:104px}}
+
+.trending-section{margin:24px 0;padding:18px;border:1px solid #f5c51825;border-radius:24px;background:linear-gradient(145deg,#1b1a27f2,#0d131ee8);box-shadow:var(--shadow)}
+.trending-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;color:var(--muted);font-size:11px}
+.trending-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.trending-card{min-width:0;overflow:hidden;border:1px solid #ffffff18;border-radius:15px;background:#ffffff06}
+.trending-poster{position:relative;aspect-ratio:2/3;background:linear-gradient(145deg,#30284e,#173540);display:grid;place-items:center;color:#d4c7ff;font-size:28px;overflow:hidden}
+.trending-poster img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.trending-rank{position:absolute;top:8px;left:8px;z-index:1;padding:4px 7px;border-radius:7px;background:#090b12d9;color:#fff;font-size:11px;font-weight:900}
+.trending-info{padding:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.trending-info strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.trending-info small{font-size:10px;color:var(--muted)}
+.trending-score{font-size:11px;color:#f5c518;font-weight:800}
+.trending-info .btn{margin-top:4px;width:100%;padding:8px 6px;font-size:10px;min-height:35px}
+@media(max-width:700px){.trending-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.trending-section{padding:12px}.trending-section .sectionhead{align-items:flex-start;gap:10px}.trending-section .sectionhead>div{min-width:0}.trending-section #trendingKeyBtn{flex:0 0 auto;font-size:10px;padding:8px}.trending-info{padding:8px}}
+@media(max-width:360px){.trending-grid{gap:8px}.trending-info strong{font-size:11px}}
 </style>
 </head>
 <body>
@@ -168,6 +183,12 @@ img{max-width:100%}
  </div>
 </header>
 <main id="vaultContent" tabindex="-1">
+<section class="trending-section" aria-labelledby="trendingTitle">
+ <div class="sectionhead"><div><div class="kicker">What's hot right now</div><h2 id="trendingTitle">🔥 Trending Today</h2><p>Daily trending movies, live posters and ratings from TMDB. IMDb scores appear when OMDb data is available.</p></div><button class="btn" id="trendingKeyBtn" type="button">Connect data</button></div>
+ <div class="trending-toolbar"><span id="trendingDate">Daily global chart</span><button class="btn primary" id="refreshTrendingBtn" type="button">↻ Refresh</button></div>
+ <p id="trendingStatus" class="beyond-status" role="status">Connect a TMDB API key to load today's live trending chart. Your key stays on this device.</p>
+ <div id="trendingResults" class="trending-grid" aria-live="polite"></div>
+ </section>
 <section class="nextwatch">
  <div class="sectionhead"><div><h2>✦ Your Next Watch</h2><p>Personal picks based on your taste. Mark anything watched to refresh suggestions.</p></div></div>
  <div id="recommendations" class="rec-grid" aria-live="polite"></div>
@@ -341,6 +362,36 @@ async function searchBeyondTitles(query,type){
  }catch(e){status.textContent="External search failed. Check your connection and OMDb API key, then retry."}finally{btn.disabled=false}
 }
 $("beyondSearchForm").addEventListener("submit",e=>{e.preventDefault();const q=$("beyondQuery").value.trim();if(q.length<2){$("beyondStatus").textContent="Enter at least two characters to search.";return}searchBeyondTitles(q,$("beyondType").value)});
+const tmdbKey=()=>{try{return localStorage.getItem("fw_tmdb_key")||""}catch(e){return ""}};
+function askTmdbKey(){const old=tmdbKey();const key=prompt("Optional: paste your TMDB API Read Access Token (v4) to load live Trending Today posters and ratings. Get it from themoviedb.org/settings/api. Your key stays in this browser.",old);if(key===null)return;if(key.trim()){try{localStorage.setItem("fw_tmdb_key",key.trim())}catch(e){}loadTrendingToday()}else{try{localStorage.removeItem("fw_tmdb_key")}catch(e){}$("trendingStatus").textContent="TMDB key removed. Connect data to load live trending titles.";$("trendingResults").replaceChildren()}}
+async function loadTrendingToday(){
+ const key=tmdbKey(),status=$("trendingStatus"),root=$("trendingResults"),btn=$("refreshTrendingBtn");
+ if(!key){status.textContent="Connect a TMDB API key to load today's live trending chart. Your key stays on this device.";return}
+ btn.disabled=true;status.textContent="Loading today's global trending movies…";root.replaceChildren();
+ try{
+  const res=await fetch("https://api.themoviedb.org/3/trending/movie/day?language=en-US",{headers:{Authorization:"Bearer "+key,accept:"application/json"}});
+  if(!res.ok)throw new Error("TMDB request failed ("+res.status+")");
+  const data=await res.json();const titles=(data.results||[]).slice(0,8);
+  if(!titles.length){status.textContent="No trending titles were returned today. Try refreshing later.";return}
+  const omdb=imdbKey();
+  const results=await Promise.all(titles.map(async x=>{let imdbRating=null,imdbID=null;if(omdb){try{const u=new URL("https://www.omdbapi.com/");u.searchParams.set("apikey",omdb);u.searchParams.set("t",x.title||x.name||"");u.searchParams.set("y",String((x.release_date||"").slice(0,4)));u.searchParams.set("type","movie");const r=await fetch(u.toString());const d=await r.json();if(d.Response==="True"){imdbRating=d.imdbRating!=="N/A"?d.imdbRating:null;imdbID=d.imdbID||null}}catch(e){}}return {...x,imdbRating,imdbID}}));
+  status.textContent="Live daily global trending chart · "+results.length+" movies · TMDB";
+  $("trendingDate").textContent="Updated "+new Date().toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  results.forEach((x,i)=>{
+   const title=String(x.title||"Untitled"),year=Number((x.release_date||"").slice(0,4))||null,card=document.createElement("article");card.className="trending-card";
+   const poster=document.createElement("div");poster.className="trending-poster";const rank=document.createElement("span");rank.className="trending-rank";rank.textContent="#"+(i+1);poster.append(rank);
+   if(x.poster_path){const img=document.createElement("img");img.src="https://image.tmdb.org/t/p/w342"+x.poster_path;img.alt=title+" poster";img.loading="lazy";img.onerror=()=>{img.remove();poster.append(document.createTextNode("✦"))};poster.append(img)}else poster.append(document.createTextNode("✦"));
+   const info=document.createElement("div");info.className="trending-info";const name=document.createElement("strong");name.textContent=title;const yr=document.createElement("small");yr.textContent=year||"Release year unavailable";const score=document.createElement("span");score.className="trending-score";score.textContent=x.imdbRating?"IMDb ★ "+x.imdbRating:"TMDB ★ "+(Number(x.vote_average||0).toFixed(1))+"/10";info.append(name,yr,score);
+   if(x.imdbID){const link=document.createElement("a");link.href="https://www.imdb.com/title/"+x.imdbID+"/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="IMDb ↗";link.style.cssText="font-size:10px;color:var(--cyan);text-decoration:none";info.append(link)}
+   const add=document.createElement("button");add.type="button";add.className="btn primary";const exists=movies.some(m=>m.title.toLowerCase()===title.toLowerCase()&&Number(m.year||0)===(year||0));add.textContent=exists?"Already in vault":"＋ Add to vault";add.disabled=exists;
+   add.onclick=()=>{if(movies.some(m=>m.title.toLowerCase()===title.toLowerCase()&&Number(m.year||0)===(year||0))){add.disabled=true;add.textContent="Already in vault";return}const m={title:title.slice(0,120),year,type:"movie",category:"Trending Today",description:String(x.overview||"Trending today on TMDB.").slice(0,500),priority:"High",custom:true,tmdbID:x.id};movies.push(m);customMovies.push(m);if(x.imdbRating){const item={metaVersion:3,_requestedYear:year||0,_requestedType:"movie",Title:title,Year:String(year||""),Poster:x.poster_path?"https://image.tmdb.org/t/p/w342"+x.poster_path:null,imdbRating:x.imdbRating,imdbID:x.imdbID,imdbURL:x.imdbID?"https://www.imdb.com/title/"+x.imdbID+"/":null,Plot:x.overview,fetchedAt:Date.now()};liveMeta[metaKey(title,year,"movie")]=item;try{localStorage.setItem("fw_imdb_meta",JSON.stringify(liveMeta))}catch(e){}}categories=["All categories",...new Set(movies.map(m=>m.category))];persist();renderChips();render();add.textContent="✓ Added";add.disabled=true;toast("Added "+title+" to your vault")};
+   info.append(add);card.append(poster,info);root.append(card)
+  });
+ }catch(e){status.textContent="Could not load live trends. Check your TMDB API Read Access Token and connection, then retry."}
+ finally{btn.disabled=false}
+}
+$("trendingKeyBtn").addEventListener("click",askTmdbKey);
+$("refreshTrendingBtn").addEventListener("click",loadTrendingToday);
 function renderChips(){$("chips").innerHTML=categories.map(c=>`<button class="chip ${c===category?"active":""}" data-cat="${esc(c)}">${c==="All categories"?"✦ All categories":(icons[c]||"🎬")+" "+esc(c)}</button>`).join("");$("chips").querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{category=b.dataset.cat;renderChips();render()})}
 function getMovies(){
  const q=$("search").value.trim().toLowerCase(),view=$("view").value,sort=$("sort").value;
