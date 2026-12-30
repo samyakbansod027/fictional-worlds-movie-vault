@@ -339,7 +339,7 @@ watchlist=migrateTitleState(watchlist);watched=migrateTitleState(watched);notes=
 let category="All categories", surpriseTitle=null;
 let categories=["All categories",...new Set(movies.map(m=>m.category))];
 function persist(){try{localStorage.setItem("fw2_watchlist",JSON.stringify([...watchlist]));localStorage.setItem("fw2_watched",JSON.stringify([...watched]));localStorage.setItem("fw2_notes",JSON.stringify(notes));localStorage.setItem("fw3_customMovies",JSON.stringify(customMovies));localStorage.setItem("fw3_ratings",JSON.stringify(audienceRatings));localStorage.setItem("fw_movie_state_version","2")}catch(e){toast("Could not save: device storage may be full")}}
-if(localStorage.getItem("fw_movie_state_version")!=="2")persist();
+try{if(localStorage.getItem("fw_movie_state_version")!=="2")persist()}catch(e){}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2100)}
 function updateStats(){$("total").textContent=movies.length;$("savedCount").textContent=watchlist.size;$("seenCount").textContent=watched.size}
