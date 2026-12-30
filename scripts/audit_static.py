@@ -76,3 +76,15 @@ if "Backup merged safely — existing data preserved" not in html:
     raise SystemExit("FAIL: backup import success feedback does not describe additive merge")
 print("PASS: Trending Today endpoint/poster fallback, Beyond Your List flow, updated service-worker cache")
 print("PASS: backup import merges collections without overwriting existing custom titles")
+
+if "function movieStateKey(m)" not in html or "function sameMovie(a,b)" not in html:
+    raise SystemExit("FAIL: stable title/year/type identity helpers are missing")
+if "watchlist=migrateTitleState(watchlist);watched=migrateTitleState(watched);notes=migrateObjectState(notes);audienceRatings=migrateObjectState(audienceRatings)" not in html:
+    raise SystemExit("FAIL: legacy state migration after imported custom titles is missing")
+if "fw_movie_state_version" not in html or "localStorage.setItem(\"fw_movie_state_version\",\"2\")" not in html:
+    raise SystemExit("FAIL: versioned state migration persistence is missing")
+if 'data-save="${esc(movieStateKey(m))}"' not in html or 'data-seen="${esc(movieStateKey(m))}"' not in html:
+    raise SystemExit("FAIL: watchlist/watched controls do not use stable movie identity")
+if "audienceRatings[movieStateKey(m)]=val" not in html or "notes[key]=value.trim()" not in html:
+    raise SystemExit("FAIL: personal rating or note storage is not identity-scoped")
+print("PASS: watchlist, watched status, notes and ratings use title/year/type identity with legacy migration")
